@@ -8,11 +8,11 @@
     "sha256": "4b2220e232a97997b436ca6ab15cbf70171ecff52958a46159dfa5a8c44ca4de"
   },
   "upstream": {
-    "tag": "0.89.0",
-    "revision": "20d7fb690ad532c5f4a8813f6c4f365745e37c7d",
-    "sourceSha256": "c49a85ef1386759bae70fcb642de719bcc9a4c4adcc9e158fb43e28bdcb9ae89",
-    "releaseSha256": "01ee66debf2f52fc6e6c3eb353ecdff9cb3629cedbe9d31b1f7c103b750b322c",
-    "releaseAsset": "PortfolioPerformance-0.89.0-linux.gtk.x86_64.tar.gz"
+    "tag": "0.90.0",
+    "revision": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+    "sourceSha256": "e6d3a0d83837301b926d1af52b78d820fa374382ddff65c6f12671c6828f1bdd",
+    "releaseSha256": "129e22a16124e25c1f92318692ec8cbc9d310d00f59327378801ccb018baf6da",
+    "releaseAsset": "PortfolioPerformance-0.90.0-linux.gtk.x86_64.tar.gz"
   },
   "input": {
     "representation": "XML-ID-references",
