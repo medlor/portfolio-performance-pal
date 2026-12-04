@@ -5,8 +5,8 @@
 > runtime is described in this introduction and in [ADR 0005](adr/0005-native-runtime.md).
 
 The initial Java boundary compiles Portfolio Performance core directly from
-[revision 20d7fb690ad532c5f4a8813f6c4f365745e37c7d](https://github.com/portfolio-performance/portfolio/tree/20d7fb690ad532c5f4a8813f6c4f365745e37c7d),
-release **0.89.0**, with `javac --release 21`. Maven, Tycho, an Eclipse application,
+[revision 789cbb149c2d891d9c353dbac467a15f91e5890b](https://github.com/portfolio-performance/portfolio/tree/789cbb149c2d891d9c353dbac467a15f91e5890b),
+release **0.90.0**, with `javac --release 21`. Maven, Tycho, an Eclipse application,
 and a display server are unnecessary for the exercised paths. Financial models,
 cross entries, XML persistence, PDF-to-text conversion and Baader extraction are
 upstream Java code. No financial model or serializer is recreated in Python.
@@ -220,3 +220,20 @@ fixtures. No layout, migration or feature was added.
 `PP_PAL_TEST_JOBS=3 bash tests/all.sh ~/.local/state/pp-pal/upgrades/0.89.0/runtime/dev`
 passed in **2032 seconds (33 minutes 52 seconds)**, with all 18 registered gates once per
 qualified candidate. Gates qualify against the updater's frozen loopback release view. See the 0.89.0 entry in the [support matrix](../runtime/support-matrix.json).
+
+## Portfolio Performance 0.90.0
+
+On 2026-12-04 the runtime moved from 0.89.0 to
+[0.90.0, revision 789cbb149c2d891d9c353dbac467a15f91e5890b](https://github.com/portfolio-performance/portfolio/tree/789cbb149c2d891d9c353dbac467a15f91e5890b).
+The XML model stays 70 and `ClientFactory`, `Client` and the transaction classes are
+unchanged, so the supported input/output models and the protected model69-to-70
+migration carry over. The headless patch applied unchanged and the wrapper compiled
+without adaptation. The Baader extractor is unchanged. Upstream `DetectDuplicatesAction`
+now also reports a dividend without a share count, and interest booked gross versus net
+of tax, as potential duplicates; this only widens the suspected-duplicate warnings for
+PDF imports and does not affect the qualified fixtures. No layout, migration or feature
+was added.
+
+`PP_PAL_TEST_JOBS=4 bash tests/all.sh ~/.local/state/pp-pal/upgrades/0.90.0/runtime/dev`
+passed in **3135 seconds (52 minutes 15 seconds)**, with all 18 registered gates once per
+qualified candidate. See the 0.90.0 entry in the [support matrix](../runtime/support-matrix.json).
