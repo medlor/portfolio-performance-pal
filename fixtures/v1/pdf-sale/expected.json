@@ -106,5 +106,36 @@
       "date": "2025-03-01T09:30:00",
       "reference": "SYNTHETIC-SECOND"
     }
+  ],
+  "later-same-quantity": [
+    {
+      "shares": "2.5",
+      "gross": 3250,
+      "total": 3100,
+      "fees": 100,
+      "taxes": 50,
+      "date": "2025-06-02T10:15:00",
+      "reference": "SYNTHETIC-LATER"
+    }
+  ],
+  "partial-then-later-same-quantity": [
+    {
+      "shares": "2.5",
+      "gross": 2500,
+      "total": 2350,
+      "fees": 100,
+      "taxes": 50,
+      "date": "2025-03-01T09:30:00",
+      "reference": "SYNTHETIC-PARTIAL"
+    },
+    {
+      "shares": "2.5",
+      "gross": 3250,
+      "total": 3100,
+      "fees": 100,
+      "taxes": 50,
+      "date": "2025-06-02T10:15:00",
+      "reference": "SYNTHETIC-LATER"
+    }
   ]
 }

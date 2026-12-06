@@ -120,10 +120,11 @@ with tempfile.TemporaryDirectory(prefix='pp-pal-pdf-dividend-') as tmp:
         else: (w/'portfolio.xml').write_bytes(saved+b'\n')
         expect(run(w),0,'SUSPECTED DUPLICATE'); expect(run(w,apply=True),2,'--allow-suspected-duplicates')
     (w/'portfolio.xml').write_bytes(saved); metadata.unlink(missing_ok=True)
-    expect(run(w,'similar-shares'),0,'SUSPECTED DUPLICATE')
-    expect(run(w,'similar-shares',True),2,'--allow-suspected-duplicates')
+    # The next period's payout on an unchanged holding (same shares, a month later, another amount) is not suspect.
+    r=run(w,'similar-shares'); expect(r,0,'PREVIEW PDF DIVIDEND'); assert 'SUSPECTED DUPLICATE' not in r.stdout, r.stdout
     assert (w/'portfolio.xml').read_bytes()==saved
-    print('PASS cash evidence confirmation, changed confirmed values refuse override, and missing/stale/restored/externally edited evidence remains uncertain',flush=True)
+    expect(run(w,'similar-shares',True),0,'APPLIED PDF DIVIDEND')
+    print('PASS cash evidence confirmation, changed confirmed values refuse override, missing/stale/restored/externally edited evidence remains uncertain and a later payout on the same holding is not suspect',flush=True)
     w=fresh(base,'partial-confirmation')
     expect(run(w,apply=True),0,'APPLIED PDF DIVIDEND')
     expect(run(w,'mixed',True,True),0,'APPLIED PDF TRADE'); oracle(w,'mixed')

@@ -1,0 +1,12 @@
+Baader Bank AG
+Vorgangs-Nr.: SYNTHETIC-LATER
+Wertpapierabrechnung: Verkauf
+Nominale ISIN: DE0000000001 WKN: TEST01 Kurs
+STK 2,5 Synthetic Euro Instrument EUR 13,00
+Invented public security
+Kurswert EUR 32,50
+Handelsdatum Handelsuhrzeit
+02.06.2025 10:15:00:00
+Zu Gunsten Konto 00000000 Valuta: 04.06.2025 EUR 31,00
+Provision EUR 1,00
+Kapitalertragsteuer EUR 0,50 -

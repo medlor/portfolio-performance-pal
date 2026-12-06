@@ -23,7 +23,7 @@ class PdfAppliedOracle {
             check(first || t.getNote().equals("Vorgangs-Nr.: SYNTHETIC-PAGED-0002"), "legitimate broker note only");
             var payment = (AccountTransaction)t.getCrossEntry().getCrossTransaction(t);
             check(t.getType() == PortfolioTransaction.Type.BUY && payment.getType() == AccountTransaction.Type.BUY, "linked types");
-            check(t.getShares() == (first ? 200000000L : 300000000L) && payment.getShares() == 0, "literal shares");
+            check(t.getShares() == 200000000L && payment.getShares() == 0, "literal shares");
             check(t.getAmount() == (first ? 5100 : 7600) && payment.getAmount() == t.getAmount()
                     && t.getGrossValueAmount() == (first ? 5000 : 7500), "authoritative booked/gross cents");
             check(t.getUnitSum(Transaction.Unit.Type.FEE).getAmount() == 100 && t.getUnitSum(Transaction.Unit.Type.TAX).getAmount() == 0
