@@ -722,7 +722,8 @@ A wholly confirmed document creates no financial replacement, daily/migration
 backup, metadata/receipt update or pruning. Launch/update protection still applies.
 
 Preview lists every suspected match. Detection conservatively compares the same
-security across securities accounts for matching dates, quantities, booked/gross
+security and trade type (purchases with purchases, sales with sales) across
+securities accounts for matching dates, quantities, booked/gross
 values or exact gross unit prices, plus matching broker references. It also checks
 members against earlier proposed members. Missing/malformed metadata, stale IDs,
 inconsistent evidence, external edits or backup restoration cannot establish a
