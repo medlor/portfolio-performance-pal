@@ -15,6 +15,40 @@ update = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(update)
 
 
+class RecentReleaseCheck(unittest.TestCase):
+    ACTIVE = {'identity': '0.90.0-aaaaaaaaaaaa', 'wrapper': {'revision': 'a' * 40}, 'upstream': {'revision': 'b' * 40}}
+
+    def test_model_version_is_read_from_the_client_header(self):
+        self.assertEqual(update.model_version(b'<?xml version="1.0"?>\n<client id="1">\n  <version>70</version>'), 70)
+        self.assertIsNone(update.model_version(b'PK\x03\x04 binary portfolio'))
+
+    def test_recent_check_is_reused_only_for_covered_models_and_pairs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = pathlib.Path(temporary)
+            self.assertIsNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 70))
+            update.record_release_check(state, self.ACTIVE, 'c' * 64, 70)
+            self.assertIsNotNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 70))
+            self.assertIsNotNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 69))
+            self.assertIsNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 71), 'newer model reused')
+            self.assertIsNone(update.recent_release_check(state, self.ACTIVE, 'd' * 64, 70), 'changed suite reused')
+            self.assertIsNone(update.recent_release_check(state, dict(self.ACTIVE, identity='other-bbbbbbbbbbbb'), 'c' * 64, 70))
+            self.assertIsNone(update.recent_release_check(state, None, 'c' * 64, 70))
+            self.assertIsNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, None), 'unreadable model reused')
+            # A lower model version never lowers the recorded coverage of the same pair.
+            update.record_release_check(state, self.ACTIVE, 'c' * 64, 69)
+            self.assertIsNotNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 70))
+
+    def test_outdated_or_future_check_is_not_reused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state = pathlib.Path(temporary)
+            update.record_release_check(state, self.ACTIVE, 'c' * 64, 70)
+            path = state / 'release-check.json'
+            data = json.loads(path.read_text())
+            for checked in ('2000-01-01T00:00:00+00:00', '2999-01-01T00:00:00+00:00', 'garbage'):
+                path.write_text(json.dumps(dict(data, checkedAt=checked)))
+                self.assertIsNone(update.recent_release_check(state, self.ACTIVE, 'c' * 64, 70), checked)
+
+
 class BuildRuntimeReuse(unittest.TestCase):
     def test_mismatched_existing_runtime_is_refused_not_deleted(self):
         # The existing directory may be the active runtime; a failed rebuild must not leave no engine.

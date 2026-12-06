@@ -37,6 +37,10 @@ UPSTREAM = 'portfolio-performance/portfolio'
 SHA = re.compile(r'[a-f0-9]{40}')
 IDENTITY = re.compile(r'dev|[0-9A-Za-z._-]+-[a-f0-9]{12}')
 DIGEST = re.compile(r'[a-f0-9]{64}')
+# A successful release check is reused for this long while the active pair and the
+# selected file's model version stay covered; afterwards GitHub is asked again.
+RELEASE_CHECK_MAX_AGE = datetime.timedelta(hours=24)
+MODEL_VERSION = re.compile(rb'<client\b[^>]*>\s*<version>([0-9]{1,6})</version>')
 # Release metadata resolved by this process, replayed to its gates (release_view).
 RELEASE_VIEW = {}
 
@@ -602,6 +606,49 @@ def build_runtime(package, inputs, wrapper_revision, state, digests):
 class UpgradeRequired(UpdateError):
     pass
 
+def model_version(data):
+    """The XML model version a portfolio declares, or None when it cannot be read cheaply."""
+    match = MODEL_VERSION.search(data[:64 * 1024])
+    return int(match.group(1)) if match else None
+
+def release_check_key(active, suite_hash):
+    return {'api': api_base(), 'identity': active['identity'], 'wrapper': active['wrapper']['revision'],
+            'upstream': active['upstream']['revision'], 'trustedSuiteSha256': suite_hash}
+
+def recent_release_check(state, active, suite_hash, model):
+    """Skip release discovery (GitHub's unauthenticated limit is 60 requests/hour) while
+    a recent check found nothing newer than the active pair and the selected file does
+    not declare a newer model version than the one validated with that check."""
+    path = state / 'release-check.json'
+    if active is None or model is None or path.is_symlink() or not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text())
+        checked = datetime.datetime.fromisoformat(data['checkedAt'])
+        age = datetime.datetime.now(datetime.timezone.utc) - checked
+        if (data.get('schema') != 1 or data.get('key') != release_check_key(active, suite_hash)
+                or not isinstance(data.get('modelVersion'), int) or model > data['modelVersion']
+                or not datetime.timedelta(0) <= age < RELEASE_CHECK_MAX_AGE):
+            return None
+        return data
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+def record_release_check(state, active, suite_hash, model):
+    """Remember a release check that confirmed the active pair for this model version."""
+    path = state / 'release-check.json'
+    if model is None:
+        return
+    key = release_check_key(active, suite_hash)
+    try:
+        previous = json.loads(path.read_text()) if path.is_file() and not path.is_symlink() else {}
+        if previous.get('key') == key and isinstance(previous.get('modelVersion'), int):
+            model = max(model, previous['modelVersion'])
+    except (OSError, ValueError, AttributeError):
+        pass
+    atomic_json(path, {'schema': 1, 'checkedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                       'key': key, 'modelVersion': model})
+
 def wrapper_tag_matches(tag, upstream_tag):
     """Wrapper releases are tagged exactly like the Portfolio Performance release they
     support (e.g. 0.88.0); later wrapper fixes for that release add -2, -3, ..."""
@@ -635,7 +682,7 @@ def upgrade_required(state, upstream, argv):
                                              'argv': list(argv), 'cwd': cwd, 'prompt': prompt})
     return UpgradeRequired(prompt)
 
-def perform_update(arguments, original_argv=None):
+def perform_update(arguments, original_argv=None, reuse_release_check=False):
     original_argv = list(arguments if original_argv is None else original_argv)
     selected_args = selection(arguments)
     qualification = candidate_qualification()
@@ -658,6 +705,14 @@ def perform_update(arguments, original_argv=None):
         original, identity = snapshot(file)
         environment.pop('PP_PAL_RESOLVE_ONLY')
         execute([launcher, 'backup-monthly', *selected_args], environment)
+        model = model_version(original)
+        if reuse_release_check and qualification is None:
+            recent = recent_release_check(state, active, suite_hash, model)
+            if recent is not None:
+                validate_selected(state, original, baseline_runtime, baseline_runtime)
+                unchanged(file, original, identity)
+                print('UNCHANGED validated pair (release check ' + recent['checkedAt'] + '); reused ' + active['identity'])
+                return active
         wrapper = release(WRAPPER, 'wrapper')
         upstream = release(UPSTREAM, 'Portfolio Performance')
         registry = trusted_suite(trusted_root)
@@ -683,6 +738,7 @@ def perform_update(arguments, original_argv=None):
         if active and active['wrapper']['revision'] == wrapper['revision'] and active['upstream']['revision'] == upstream['revision'] and active['upstream']['dependencyArchiveSha256'] == official_dependency_hash and active['wrapper']['tag'] == wrapper['tag'] and active['upstream']['tag'] == upstream['tag'] and active['trustedSuiteSha256'] == suite_hash:
             validate_selected(state, original, baseline_runtime, baseline_runtime)
             unchanged(file, original, identity)
+            record_release_check(state, active, suite_hash, model)
             print('UNCHANGED validated released pair; reused ' + active['identity'])
             return active
         # The released wrapper's support policy decides whether this upstream
@@ -714,6 +770,7 @@ def perform_update(arguments, original_argv=None):
                 # A validated local upgrade covers this upstream; the released wrapper does not yet.
                 validate_selected(state, original, baseline_runtime, baseline_runtime)
                 unchanged(file, original, identity)
+                record_release_check(state, active, suite_hash, model)
                 print('UNCHANGED validated local-upgrade pair; reused ' + active['identity'])
                 return active
             raise upgrade_required(state, upstream, original_argv)
@@ -757,6 +814,7 @@ def perform_update(arguments, original_argv=None):
         if active:
             atomic_json(state / 'previous.json', active)
         atomic_json(state / 'active.json', manifest)
+        record_release_check(state, manifest, suite_hash, model)
         print('ACTIVATED ' + wrapper['revision'] + ' / ' + upstream['revision'] + ' / ' + runtime_id)
         return manifest
 
@@ -899,7 +957,7 @@ def prepare_processing(arguments):
         else:
             index += 1
     with contextlib.redirect_stdout(sys.stderr):
-        return perform_update(options, arguments)
+        return perform_update(options, arguments, reuse_release_check=True)
 
 def dispatch(arguments):
     state = state_directory()

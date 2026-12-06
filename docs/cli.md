@@ -154,8 +154,9 @@ constraints reject. Fuzzy query name filtering does not select
 financial records. Different security and cash currencies require the explicit rate described under
 [manual foreign-currency transactions](#manual-foreign-currency-transactions). Linked proposed records use the upstream BuySellEntry and monetary units.
 
-The launcher performs mandatory release discovery and selected-file validation
-before constructing a plan, then fixes the selected runtime for that
+The launcher performs mandatory release discovery (reusing a check from the last
+24 hours while the file's model version is covered; see
+[local updater](local-updater.md)) and selected-file validation before constructing a plan, then fixes the selected runtime for that
 invocation. Preview shows its identity (`ENGINE RUNTIME <identity>`), the input/output model version, accounts,
 existing security, quantity, currencies, fee/tax/booked values and their origins.
 Missing time defaults to `11:00:00` and is marked as a fallback. Explicit local

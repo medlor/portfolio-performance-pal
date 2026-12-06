@@ -173,6 +173,18 @@ Qualification gates never use the outer API. The updater sets their
 both releases, and against GitHub a qualification would exceed the unauthenticated
 rate limit.
 
+Preview/import reuses a recent release check instead of asking GitHub again
+(unauthenticated GitHub allows 60 API requests per hour, and one check needs four
+to six). A check that confirms or activates a pair records `release-check.json` in
+the state directory: the check time, the API base, the active pair identity and
+revisions, the trusted bundle digest and the highest XML model version validated
+with it. A later preview/import skips release discovery when all of these match,
+the check is less than 24 hours old (`RELEASE_CHECK_MAX_AGE`), and the selected
+file declares no newer model version. Every other case (a newer model, another
+pair, no active pair, an outdated or unreadable record, candidate qualification,
+or an explicit `--update`) runs live discovery, which fails closed as before.
+Selected-copy validation and the original-unchanged check still run every time.
+
 Purchase preview always calls `prepare_processing` before constructing its financial
 plan. Compatibility checks need to exercise that same boundary on a candidate
 which is still under validation. A private 0600 Unix socket owned by the live
