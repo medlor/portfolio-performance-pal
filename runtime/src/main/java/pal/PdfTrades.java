@@ -29,6 +29,7 @@ public final class PdfTrades {
         public name.abuchen.portfolio.model.Transaction transaction() { return trade != null ? trade.entry().getPortfolioTransaction() : dividend.transaction(); }
         public Account cash() { return trade != null ? trade.entry().getAccount() : dividend.account(); }
         public AccountTransaction cashTransaction() { return trade != null ? trade.entry().getAccountTransaction() : dividend.transaction(); }
+        public Security createdSecurity() { return trade != null && trade.createsSecurity() ? trade.entry().getPortfolioTransaction().getSecurity() : null; }
         public String type() { return trade != null ? trade.entry().getPortfolioTransaction().getType() == PortfolioTransaction.Type.SELL ? "SALE" : "PURCHASE" : "DIVIDEND"; }
     }
     public record Document(Snapshot snapshot, String pdfBoxVersion, List<Member> members) {
@@ -60,6 +61,13 @@ public final class PdfTrades {
         return List.copyOf(records);
     }
 
+    /** Stable IDs of definitions created by the admitted members, once each. */
+    public static List<String> createdSecurities(List<Member> members) {
+        var ids = new LinkedHashSet<String>();
+        for (var member : members) if (member.createdSecurity() != null) ids.add(member.createdSecurity().getUUID());
+        return List.copyOf(ids);
+    }
+
     public static Document plan(Client client, Portfolio securities, Account cash, CommandLine command) throws Exception {
         if (command.value("pdf") == null) throw new IllegalArgumentException("Select one --pdf PATH");
         var path = Path.of(command.value("pdf")).toAbsolutePath().normalize();
@@ -89,12 +97,13 @@ public final class PdfTrades {
                 if (groups.size() > 1 && Set.of("quantity","price","gross","total","fees","taxes","date","time","exchange-rate","forex-gross").stream().anyMatch(command::flag))
                     throw rejected(1,"Financial supplements require a single-member document");
                 var references = new HashSet<String>();
+                var created = new ArrayList<Security>();
                 for (var group : groups) {
                     int index = members.size() + 1;
                     try (var statement = new PDDocument()) {
                         for (int page : group) statement.importPage(pdf.getPage(page));
                         var member = convert(statement, part -> PdfTransactions.member(client, securities, cash, command,
-                                part, path.getFileName().toString(), snapshot.sha256(), index));
+                                part, path.getFileName().toString(), snapshot.sha256(), index, created));
                         if (!references.add(member.brokerReference())) throw rejected(index,"Ambiguous repeated reference across document members");
                         members.add(member);
                     }

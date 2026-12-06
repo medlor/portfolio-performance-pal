@@ -112,7 +112,11 @@ PDF purchase/sale/dividend import:
   Confirmed re-imports are always skipped after checking current financial records.
   Preview lists every suspected duplicate; --apply alone cannot authorize them.
   import --recover-write --desktop-closed  Finish pending metadata/cleanup only.
-  Requires existing securities and a cash account; trades also need a securities account.
+  Requires a cash account; trades also need a securities account.
+  --create-security          Create a purchase's security when no extracted ISIN/WKN
+                             matches; uses PP's extracted name, currency, ISIN and WKN.
+                             Matching identifiers reuse existing data; preview shows
+                             (create) or (existing). Sales/dividends need an existing one.
   PP's Baader extractor is authoritative for financial fields and bank layouts.
   No separate bank parser or supplemental statement text is used. Tested synthetic
   profiles include EUR trades/dividends, complete continuations, fund distributions,

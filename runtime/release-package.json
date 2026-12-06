@@ -88,6 +88,7 @@
     "baader-foreign-currency-pdf-import",
     "single-statement-missing-fx-supplement",
     "atomic-mixed-purchase-sale-dividend-fx-pdf",
-    "verified-current-smartbroker-layouts"
+    "verified-current-smartbroker-layouts",
+    "explicit-pdf-purchase-security-creation"
   ]
 }
