@@ -13,7 +13,7 @@ final class PdfTransactions {
     private PdfTransactions() {}
 
     static PdfTrades.Member member(Client client, Portfolio securities, Account cash, CommandLine command,
-            PDFInputFile input, String filename, String documentHash, int index) {
+            PDFInputFile input, String filename, String documentHash, int index, List<Security> created) {
         var extractor = new ObservedBaaderExtractor();
         var errors = new ArrayList<Exception>();
         final List<Extractor.Item> items;
@@ -36,15 +36,24 @@ final class PdfTransactions {
         var options = new LinkedHashMap<>(command.options());
         var identity = extractor.identity(tx.getSecurity());
         if (identity == null) throw PdfTrades.rejected(index,"Missing PP security evidence");
+        boolean anyKnown = false;
         for (String key : List.of("isin", "wkn")) {
             String extracted = identity.get(key), supplied = options.get(key);
             if (extracted != null) {
                 if (supplied != null && !supplied.equalsIgnoreCase(extracted)) throw conflict(index,key);
                 boolean known = client.getSecurities().stream().anyMatch(s -> extracted.equalsIgnoreCase(key.equals("isin") ? s.getIsin() : s.getWkn()));
+                anyKnown |= known;
                 if (known || supplied != null) options.put(key,extracted);
             }
         }
-        var selected = Securities.existing(client, new CommandLine("import",options));
+        boolean purchase = entry != null && entry.getPortfolioTransaction().getType() == PortfolioTransaction.Type.BUY;
+        boolean creates = command.flag("create-security") && !anyKnown
+                && !command.flag("security") && !command.flag("security-id") && !command.flag("ticker");
+        if (!anyKnown && !command.flag("create-security") && !command.flag("security") && !command.flag("security-id") && !command.flag("ticker"))
+            throw PdfTrades.rejected(index,"Extracted security " + describe(tx.getSecurity(), identity) + " is not in the portfolio"
+                    + (purchase ? "; add --create-security to create it from the PDF" : "; record its purchase first"));
+        if (creates && !purchase) throw PdfTrades.rejected(index,"--create-security only creates a security for a purchase; record its purchase first");
+        var selected = creates ? created(created, tx.getSecurity(), identity, index) : Securities.existing(client, new CommandLine("import",options));
         for (String key : List.of("isin", "wkn")) {
             String original = key.equals("isin") ? selected.getIsin() : selected.getWkn();
             if (original != null && identity.get(key) != null && !original.equalsIgnoreCase(identity.get(key))) throw conflict(index,key);
@@ -110,12 +119,47 @@ final class PdfTransactions {
             if (command.flag("price") && new BigDecimal(command.value("price")).compareTo(price) != 0) throw conflict(index,"price (PP derived)");
             var amounts = new Amounts.Purchase(tx.getShares(),price,tx.getGrossValue().getAmount(),fees,taxes,tx.getAmount(),
                     "PP derived from gross / quantity",grossOrigin,"PDF",origins.get("fees"),origins.get("taxes"),forex,exchangeOrigin);
-            return new PdfTrades.Member(index,reference,new Purchase.Plan(entry,amounts,fallback),null,origins);
+            return new PdfTrades.Member(index,reference,new Purchase.Plan(entry,amounts,fallback,creates),null,origins);
         }
         if (command.flag("price")) throw PdfTrades.rejected(index,"PP does not extract a dividend unit price; --price cannot supplement it");
         var amounts = new Amounts.Dividend(tx.getGrossValue().getAmount(),fees,taxes,tx.getAmount(),grossOrigin,"PDF",
                 origins.get("fees"),origins.get("taxes"),forex,exchangeOrigin);
         return new PdfTrades.Member(index,reference,null,new Dividend.Plan(cash,dividend,amounts,fallback),origins);
+    }
+
+    /**
+     * Explicit creation from PP-extracted evidence only: name, currency and at least
+     * one external identifier must be present. Members of one document share it.
+     */
+    private static Security created(List<Security> created, Security extracted, Map<String,String> identity, int index) {
+        String isin = normalized(identity.get("isin")), wkn = normalized(identity.get("wkn"));
+        if (isin == null && wkn == null) throw PdfTrades.rejected(index,"--create-security requires an extracted ISIN or WKN");
+        String name = extracted.getName(), currency = extracted.getCurrencyCode();
+        if (name == null || name.isBlank()) throw PdfTrades.rejected(index,"--create-security requires an extracted security name");
+        if (currency == null || !CurrencyUnit.containsCurrencyCode(currency)) throw PdfTrades.rejected(index,"--create-security requires a supported extracted security currency");
+        for (var earlier : created) {
+            boolean sameIsin = isin != null && isin.equals(earlier.getIsin()), sameWkn = wkn != null && wkn.equals(earlier.getWkn());
+            if (!sameIsin && !sameWkn) continue;
+            if (!Objects.equals(isin, earlier.getIsin()) || !Objects.equals(wkn, earlier.getWkn()) || !currency.equals(earlier.getCurrencyCode()))
+                throw PdfTrades.rejected(index,"Extracted security conflicts with another created definition in this document");
+            return earlier;
+        }
+        var security = new Security();
+        security.setName(name.strip()); security.setCurrencyCode(currency);
+        security.setIsin(isin); security.setWkn(wkn);
+        created.add(security);
+        return security;
+    }
+
+    private static String describe(Security extracted, Map<String,String> identity) {
+        var parts = new ArrayList<String>();
+        if (extracted.getName() != null) parts.add("'" + extracted.getName().strip() + "'");
+        for (String key : List.of("isin", "wkn")) if (identity.get(key) != null) parts.add(key.toUpperCase(Locale.ROOT) + " " + identity.get(key));
+        return String.join(" ", parts);
+    }
+
+    private static String normalized(String identifier) {
+        return identifier == null || identifier.isBlank() ? null : identifier.strip().toUpperCase(Locale.ROOT);
     }
 
     private static void cost(Transaction tx, Transaction.Unit.Type type, String key, boolean observed,

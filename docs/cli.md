@@ -230,6 +230,9 @@ identifies PP derivations rather than claiming they were extracted. Exact numeri
 representability is checked through PP conversion hooks. The extracted security is
 bound unambiguously to an existing definition; matching known identifiers and CLI
 constraints must agree. Missing identifiers in an existing definition are preserved.
+When neither extracted ISIN nor WKN matches any definition, the command stops and
+names the extracted security unless `--create-security` was given (see
+[security creation from a purchase PDF](#security-creation-from-a-purchase-pdf)).
 
 Extraction must succeed before CLI consistency checks or supplementation. Missing
 mandatory quantity, booked amount or date cannot be repaired with fabricated PDF
@@ -525,6 +528,29 @@ check literal new-definition and linked purchase facts and compare the complete
 unrelated model after removing only the proposed additions. `tests/updater.sh
 IMAGE --security-slice` also verifies mandatory release discovery, fixed-image
 owner preview/application and stale/release failure refusal.
+
+## Security creation from a purchase PDF
+
+`import --pdf PATH --create-security` creates the security of a purchase statement
+when no existing definition carries its extracted ISIN or WKN. The new definition
+uses only PP's extracted name, currency, ISIN and WKN; at least one extracted
+identifier is required and no ticker is invented. The name is PP's extracted
+instrument text, exactly as the desktop importer would use it; rename it in
+Portfolio Performance if desired. Preview shows `SECURITY ... (create)` per member;
+members of one document that share an identifier share a single created definition.
+`--apply --desktop-closed` adds the definition and all admitted linked purchases in
+the same validated atomic write, with the normal update, snapshot, backup and
+import-bookkeeping rules. A re-import then binds to the created definition and is
+skipped as confirmed.
+
+Creation is never implicit: without the flag the import stops before financial
+changes. A known extracted identifier always reuses the existing definition (with
+the usual conflict checks), `--security`, `--security-id` or `--ticker` selectors
+disable creation, and `--name`/`--currency` are not accepted. Sale and dividend
+members cannot create a security. `tests/security-create.sh` covers rejection
+without the flag, dividend refusal, selector conflicts, preview/apply, confirmed
+re-import, reuse of known identifiers and shared creation across two statements,
+checked by `PdfSecurityCreatedOracle` against the pinned core.
 
 ## Manual sales
 
