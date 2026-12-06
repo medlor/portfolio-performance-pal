@@ -382,8 +382,9 @@ is retained as `pp-pal:validated-integration20-21-6ef50141fe94`; the support mat
 keeps each earlier image's evidence separate from this combined result.
 
 The stable host dispatcher now requires Python 3.10+ for commands and updates;
-`--help` remains Bash-only. `--update [--file PATH] [--config PATH]` follows the
-same separate-value, repeated-option and path conventions. The active manifest
+`--help` remains Bash-only. `--update [--file PATH] [--config PATH] [--qualify]` follows the
+same separate-value, repeated-option and path conventions. A published release
+activates after selected-portfolio validation; `--qualify` also runs every fixture gate. The active manifest
 selects a released `tools/run-engine` implementation and runtime directory together.
 The bootstrap validator stays fixed and rejects changed candidate bootstrap files.
 Its trusted candidate gates are registered in `runtime/candidate-gates.json`; add

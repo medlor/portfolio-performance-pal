@@ -256,12 +256,18 @@ def active_manifest(state):
 
 def selection(arguments):
     if not arguments or arguments[0] != '--update':
-        raise InputError('Put --update first; accepted options are --file PATH and --config PATH')
+        raise InputError('Put --update first; accepted options are --file PATH, --config PATH and --qualify')
     result = []
     seen = {'--update'}
     index = 1
     while index < len(arguments):
         key = arguments[index]
+        if key == '--qualify':
+            if key in seen:
+                raise InputError('Repeated option: ' + key)
+            seen.add(key)
+            index += 1
+            continue
         if key not in ('--file', '--config'):
             raise InputError('Unknown update option: ' + key)
         if key in seen:
@@ -685,6 +691,10 @@ def upgrade_required(state, upstream, argv):
 def perform_update(arguments, original_argv=None, reuse_release_check=False):
     original_argv = list(arguments if original_argv is None else original_argv)
     selected_args = selection(arguments)
+    # A published wrapper release passed the full suite before it was tagged
+    # (UPGRADE.md step 5), so its gates are not repeated on every owner machine.
+    # --qualify re-runs them; local upgrades (unreleased) always run them.
+    qualify = '--qualify' in arguments[1:]
     qualification = candidate_qualification()
     state = state_directory()
     lock_path = state / 'update.lock'
@@ -805,9 +815,14 @@ def perform_update(arguments, original_argv=None, reuse_release_check=False):
                 ((wrapper_archive, wrapper_hash), (source_archive, source_hash), (dependency_archive, dependency_hash), (jdk_archive, jdk_hash))]}
         validate_selected(state, original, baseline_runtime, runtime)
         unchanged(file, original, identity)
-        fixed_checks(package, runtime, registry, trusted_root, qualification)
-        unchanged(file, original, identity)
-        manifest = {'schema': 1, 'validatedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'wrapper': {'tag': wrapper['tag'], 'revision': wrapper['revision'], 'sourceArchiveSha256': wrapper_hash, 'treeSha256': tree_digest(package)}, 'upstream': {'tag': upstream['tag'], 'revision': upstream['revision'], 'sourceArchiveSha256': source_hash, 'dependencyArchiveSha256': dependency_hash}, 'runtime': str(runtime), 'identity': runtime_id, 'baselineRuntime': str(baseline_runtime), 'launcher': str(package / 'pp-pal'), 'cacheKey': cache_key, 'trustedSuiteSha256': suite_hash, 'support': policy, 'checks': registry['checks'] + ['selected-portfolio-cross-engine-semantic-roundtrip', 'selected-portfolio-original-stale-check'], 'dependencies': {'host': ['Linux', 'Bash', 'Python 3.10+', 'coreutils', 'tar'], 'build': policy['jdk'], 'jdkArchiveSha256': jdk_hash, 'recipeSha256': key_data['recipe'], 'actualJavaVersion': java_version, 'actualPlatform': 'linux/amd64', 'actualHost': platform.platform()}, 'previous': active}
+        if qualify:
+            fixed_checks(package, runtime, registry, trusted_root, qualification)
+            unchanged(file, original, identity)
+        else:
+            print('TRUSTED published release ' + wrapper['tag'] + ': its gates passed before publication; '
+                  'skipping local fixture qualification (use --update --qualify to run them)', flush=True)
+        selected_checks = ['selected-portfolio-cross-engine-semantic-roundtrip', 'selected-portfolio-original-stale-check']
+        manifest = {'schema': 1, 'validatedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'wrapper': {'tag': wrapper['tag'], 'revision': wrapper['revision'], 'sourceArchiveSha256': wrapper_hash, 'treeSha256': tree_digest(package)}, 'upstream': {'tag': upstream['tag'], 'revision': upstream['revision'], 'sourceArchiveSha256': source_hash, 'dependencyArchiveSha256': dependency_hash}, 'runtime': str(runtime), 'identity': runtime_id, 'baselineRuntime': str(baseline_runtime), 'launcher': str(package / 'pp-pal'), 'cacheKey': cache_key, 'trustedSuiteSha256': suite_hash, 'support': policy, 'qualification': 'local-gates' if qualify else 'published-release', 'checks': (registry['checks'] if qualify else []) + selected_checks, 'dependencies': {'host': ['Linux', 'Bash', 'Python 3.10+', 'coreutils', 'tar'], 'build': policy['jdk'], 'jdkArchiveSha256': jdk_hash, 'recipeSha256': key_data['recipe'], 'actualJavaVersion': java_version, 'actualPlatform': 'linux/amd64', 'actualHost': platform.platform()}, 'previous': active}
         reports = state / 'reports'
         reports.mkdir(exist_ok=True)
         atomic_json(reports / (cache_key + '.json'), manifest)

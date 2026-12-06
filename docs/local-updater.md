@@ -58,8 +58,13 @@ gh release create 0.88.0 --verify-tag --title "pp-pal for Portfolio Performance 
   --notes "Native runtime (ADR 0005); agent local upgrades (ADR 0006)."
 ```
 
-The first `pp-pal --update --file …` afterwards builds and qualifies that release
-(all gates; roughly 20–40 minutes), then activates it.
+The first `pp-pal --update --file …` afterwards builds that release, validates the
+selected portfolio on it, and activates it. It does not re-run the fixture gates:
+a published release already passed the full suite before it was tagged (UPGRADE.md
+step 5), so repeating 20–40 minutes of identical checks on every owner machine adds
+nothing. `pp-pal --update --qualify --file …` runs every gate as well; the active
+manifest records `qualification: published-release` or `local-gates`. Local
+upgrades (below) are not published and always run every gate.
 
 The updater copies the reviewed bootstrap checks and fixture expectations into a
 separate local validation bundle on first use. Candidate releases cannot replace
@@ -114,7 +119,7 @@ updating; `--file` selects the actual portfolio validated and backed up. At laun
 a due Europe/Berlin monthly snapshot protects the selected file. A changed pair
 also gets a distinct exact pre-attempt snapshot. An unchanged validated release
 pair reuses its runtime and creates no extra update snapshot. Failed discovery,
-build, fixed checks, selected-copy checks or stale input stops the operation and
+build, fixed checks (when run), selected-copy checks or stale input stops the operation and
 retains the previous active pair. Financial XML and import metadata are never
 replaced during updates.
 
@@ -148,7 +153,8 @@ roundtrips and the financial relationships must agree. Candidate code is not
 sandboxed: it has network access and can read the user's files
 ([ADR 0005](adr/0005-native-runtime.md)). Integrity rests on these copies, byte
 comparisons and the independent trusted gates. After this check and an
-original-input identity check pass, all fixed fixture gates remain mandatory.
+original-input identity check pass, all fixed fixture gates run for a local
+upgrade or an `--update --qualify`; a published release skips them (see above).
 Holdings runs first, then the other gates run in a bounded rolling queue with
 private state, qualification sockets and identical release copies. Trusted test
 oracles compile once per qualification. Gate output streams with elapsed times.

@@ -130,6 +130,7 @@ with tempfile.TemporaryDirectory(prefix='pp-pal-updater-') as temporary, server(
         ('--update', '--file', str(selected), '--file', str(selected)),
         ('--update', '--config', 'x', '--config', 'x'),
         ('--update', '--update'),
+        ('--update', '--qualify', '--qualify'),
         ('--update', '--fi', str(selected)),
         ('--update', '--file=' + str(selected)),
         ('--update', '--file'),
@@ -349,7 +350,12 @@ def local_upgrade():
         replaced = json.loads((work / 'state/active.json').read_text())
         check(replaced['wrapper']['revision'] == release_revision and replaced.get('source') != 'local-upgrade'
               and replaced['previous']['source'] == 'local-upgrade', replaced)
-        print('PASS later stable release supporting the upstream replaces the local upgrade pair')
+        # A published release passed its gates before tagging: no local fixture gates,
+        # but the selected portfolio is still validated on the new runtime.
+        check('CHECK START ' not in result.stdout and 'TRUSTED published release 0.88.1-fixture' in result.stdout, result.stdout)
+        check(replaced['qualification'] == 'published-release' and replaced['checks'] == [
+            'selected-portfolio-cross-engine-semantic-roundtrip', 'selected-portfolio-original-stale-check'], replaced)
+        print('PASS later stable release replaces the local upgrade pair without repeating its published gates')
 
 def mismatched_wrapper_tag():
     """A wrapper release whose tag is not its supported PP tag is refused before backup or build."""
@@ -425,7 +431,8 @@ with released_work() as temporary, server() as api:
     revision = released_snapshot(work, api, mutate=marker)
     upstream_release(api)
     api.requests.clear()
-    result = run(work, api, '--update', '--file', str(selected))
+    # --qualify keeps the cumulative suite's single full qualification of the released candidate.
+    result = run(work, api, '--update', '--qualify', '--file', str(selected))
     check(result.returncode == 0, f'Actual released pair failed: {result.stderr}\n{result.stdout}')
     # Gates qualify against the updater's frozen loopback release view, never the outer API.
     check(api.requests.count('/repos/medlor/portfolio-performance-pal/releases/latest') == 1, api.requests)
@@ -446,7 +453,7 @@ with released_work() as temporary, server() as api:
     check('owner-local-validation-marker-22' not in report, 'Report disclosed selected contents')
     check(metadata.read_bytes() == b'opaque adjacent import metadata sentinel\n', 'Metadata changed')
     registry = json.loads((ROOT/'runtime/candidate-gates.json').read_text())['checks']
-    check(active['checks'][:len(registry)] == registry, 'Activation omitted a registered fixture gate')
+    check(active['checks'][:len(registry)] == registry and active['qualification'] == 'local-gates', 'Activation omitted a registered fixture gate')
     if not was_active:
         check(all(result.stdout.count('CHECK END ' + gate + ' elapsed=') == 1 for gate in registry),
               'Successful candidate must execute every fixture gate exactly once')
@@ -960,7 +967,7 @@ with released_work() as temporary, server() as api:
     bad_revision = released_snapshot(work, api, tag='0.90.0-5', mutate=wrong_query_and_own_tests)
     attempts = len(list(work.glob('selected portfolio.xml.pp-pal.update.*.bak')))
     for retry in range(2):
-        result = run(work, api, '--update', '--file', str(selected))
+        result = run(work, api, '--update', '--qualify', '--file', str(selected))
         check(result.returncode == 3 and 'Local check failed' in result.stderr, result.stderr + result.stdout)
         check('CHECK START tests/holdings.sh' in result.stdout and 'CHECK START tests/pdf-purchase.sh' not in result.stdout,
               'Wrong quantities must fail the early holdings gate before PDF checks')
