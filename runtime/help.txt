@@ -1,7 +1,11 @@
 Usage: pp-pal COMMAND [OPTIONS]
 
 Updates:
-  --update [--file PATH] [--config PATH]  Validate and activate released pairs locally.
+  --update [--file PATH] [--config PATH] [--qualify]
+                                          Build and activate released pairs locally.
+                                          Published releases passed every gate before
+                                          release, so only the selected portfolio is
+                                          validated; --qualify also runs every gate.
   Requires a stable wrapper bootstrap release; no usable release exists yet.
   An unsupported Portfolio Performance release stops with UPGRADE REQUIRED and
   an agent prompt; see UPGRADE.md.

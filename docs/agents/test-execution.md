@@ -51,7 +51,10 @@ JVM after isolated candidate output generation (two JVMs total). Never add
 a skip-update switch.
 
 `bash tests/all.sh RUNTIME` delegates cumulative execution to the updater suite:
-its fresh run checks the baseline once and qualifies the released candidate once.
+its fresh run checks the baseline once and qualifies the released candidate once
+through `--update --qualify`. Owners' plain `--update` trusts published releases and
+skips the fixture gates, so the pre-release suite run (UPGRADE.md step 5) is the
+gate run that matters; never skip it.
 Standalone scripts remain available for focused development. Avoid adding gates
 to `all.sh` that qualification already runs; account for baseline and candidate
 coverage separately. The updater tests assert that each registered gate runs once
