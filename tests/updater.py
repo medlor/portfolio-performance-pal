@@ -74,7 +74,10 @@ def server():
         instance.server_close()
         thread.join()
 
-def run(work, api, *args, **changes):
+def run(work, api, *args, keep_release_check=False, **changes):
+    # Most cases exercise live release discovery; reuse of a recent check is covered explicitly.
+    if not keep_release_check:
+        (work / 'state/release-check.json').unlink(missing_ok=True)
     environment = dict(os.environ, PP_PAL_RUNTIME=RUNTIME, PP_PAL_STATE_DIR=str(work / 'state'),
                        PP_PAL_RELEASE_API=f'http://127.0.0.1:{api.server_port}',
                        PP_PAL_NOW='2026-10-07T12:00:00Z', PP_PAL_ARCHIVE_CACHE=ARCHIVES)
@@ -561,6 +564,40 @@ with released_work() as temporary, server() as api:
     check(result.returncode == 0 and 'APPLIED SALE' in result.stdout and sale_file.read_bytes() != original
           and 'ENGINE RUNTIME ' + active['identity'] in result.stdout, result.stderr + result.stdout)
     print('PASS mandatory released-pair sale preview/application and release-failure immutability')
+    reuse_file = work / 'reuse portfolio.xml'
+    reuse_file.write_bytes(original)
+    reuse_args = ('sale', '--file', str(reuse_file), '--security', 'DE0000000001',
+        '--securities-account', 'Synthetic Securities A', '--cash-account', 'Synthetic Cash A',
+        '--date', '2025-03-01', '--quantity', '2.5', '--price', '10')
+    result = run(work, api, *reuse_args)
+    check(result.returncode == 0 and 'UNCHANGED validated released pair' in result.stderr, result.stderr + result.stdout)
+    check_record = json.loads((work / 'state/release-check.json').read_text())
+    check(check_record['key']['identity'] == active['identity'] and isinstance(check_record['modelVersion'], int), check_record)
+    release = api.routes.pop(route)
+    try:
+        request_count = len(api.requests)
+        result = run(work, api, *reuse_args, '--apply', '--desktop-closed', keep_release_check=True)
+        check(result.returncode == 0 and 'APPLIED SALE' in result.stdout and 'UNCHANGED validated pair (release check ' in result.stderr
+              and 'ENGINE RUNTIME ' + active['identity'] in result.stdout, result.stderr + result.stdout)
+        check(api.requests[request_count:] == [], 'Recent release check was not reused: ' + repr(api.requests[request_count:]))
+        # A file declaring a newer model version than the recent check covers asks GitHub again.
+        newer = work / 'newer model portfolio.xml'
+        newer.write_bytes(original.replace(b'<version>' + str(check_record['modelVersion']).encode() + b'</version>',
+                                           b'<version>' + str(check_record['modelVersion'] + 1).encode() + b'</version>', 1))
+        result = run(work, api, 'sale', '--file', str(newer), *reuse_args[3:], keep_release_check=True)
+        check(result.returncode == 3 and route in api.requests[request_count:], result.stderr)
+        # An outdated check asks GitHub again.
+        stale = dict(check_record, checkedAt='2000-01-01T00:00:00+00:00')
+        (work / 'state/release-check.json').write_text(json.dumps(stale))
+        result = run(work, api, *reuse_args, keep_release_check=True)
+        check(result.returncode == 3 and reuse_file.read_bytes() != original, result.stderr)
+        # An explicit --update always asks GitHub.
+        (work / 'state/release-check.json').write_text(json.dumps(check_record))
+        result = run(work, api, '--update', '--file', str(reuse_file), keep_release_check=True)
+        check(result.returncode == 3, result.stderr)
+    finally:
+        api.routes[route] = release
+    print('PASS recent release check is reused until the model version grows, it ages out or --update is explicit')
     dividend_file = work / 'dividend portfolio.xml'
     dividend_file.write_bytes(original)
     dividend_args = ('dividend', '--file', str(dividend_file), '--security', 'DE0000000001',
