@@ -18,7 +18,7 @@ class PdfPurchaseOracle {
             var member = document.members().get(index); var entry = member.trade().entry();
             var trade = entry.getPortfolioTransaction(); var payment = entry.getAccountTransaction();
             check(trade.getType() == PortfolioTransaction.Type.BUY && payment.getType() == AccountTransaction.Type.BUY,"linked purchase types");
-            check(trade.getShares() == (index == 0 ? 200000000L : 300000000L) && payment.getShares() == 0,"literal shares only on securities");
+            check(trade.getShares() == 200000000L && payment.getShares() == 0,"literal shares only on securities");
             check(trade.getAmount() == (index == 0 ? 5100 : 7600) && payment.getAmount() == trade.getAmount()
                     && trade.getGrossValueAmount() == (index == 0 ? 5000 : 7500),"literal booked/gross amounts");
             check(trade.getUnitSum(Transaction.Unit.Type.FEE).getAmount() == 100 && trade.getUnitSum(Transaction.Unit.Type.TAX).getAmount() == 0

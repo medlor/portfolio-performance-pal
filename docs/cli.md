@@ -722,14 +722,19 @@ in the current model rejects conflicting values; an override cannot replay it.
 A wholly confirmed document creates no financial replacement, daily/migration
 backup, metadata/receipt update or pruning. Launch/update protection still applies.
 
-Preview lists every suspected match. Detection conservatively compares the same
-security and trade type (purchases with purchases, sales with sales) across
-securities accounts for matching dates, quantities, booked/gross
-values or exact gross unit prices, plus matching broker references. It also checks
-members against earlier proposed members. Missing/malformed metadata, stale IDs,
+Preview lists every suspected match. Detection compares the same security and
+trade type (purchases with purchases, sales with sales) across securities
+accounts: a record dated within five days of the proposed one (allowing for a
+manual entry made with the settlement date) that has the same quantity or the
+same booked/gross value is suspected, as is a matching broker reference.
+Dividends are suspected when a payment for the same security within five days
+has the same booked/gross value. No single signal suffices: selling a position
+in equal parts, savings-plan purchases with a fixed amount, repeated purchases at
+one price and recurring dividends on an unchanged holding are not suspected.
+It also checks members against earlier proposed members. Missing/malformed metadata, stale IDs,
 inconsistent evidence, external edits or backup restoration cannot establish a
-confirmation and fall back to these checks. This conservative policy can flag
-legitimate repeated purchases. `--apply` alone refuses uncertainty; explicitly
+confirmation and fall back to these checks. This policy can still flag
+legitimate repeats of equal size within a few days. `--apply` alone refuses uncertainty; explicitly
 adding `--allow-suspected-duplicates` overrides uncertainty for the whole document
 while retaining financial validation and confirmed skips. Financial options still
 supplement absent fields only; a document-wide duplicate override never overrides

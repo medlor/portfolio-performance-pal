@@ -71,25 +71,25 @@ public final class ImportBookkeeping {
                 && entry.getAccountTransaction().getCrossEntry() == entry
                 && data.getProperty(key + "note", "Vorgangs-Nr.: " + reference).equals(Objects.toString(entry.getNote(), "")) && signature.equals(signature(entry));
     }
+    /** Trade date and settlement date of one record can differ by a few days, e.g. a manual entry using the value date. */
+    private static final long DUPLICATE_WINDOW_DAYS = 5;
+    private static boolean near(java.time.LocalDateTime existing, java.time.LocalDateTime proposed) {
+        return Math.abs(java.time.temporal.ChronoUnit.DAYS.between(existing.toLocalDate(), proposed.toLocalDate())) <= DUPLICATE_WINDOW_DAYS;
+    }
     private static boolean resembles(PortfolioTransaction existing, PortfolioTransaction proposed) {
-        // A purchase and a sale never duplicate each other, however similar their values.
+        // A suspect needs a nearby date and a matching value; no single signal suffices. A purchase and a
+        // sale never duplicate each other. Equal quantities, savings-plan amounts or prices on other dates are normal.
         return existing.getType() == proposed.getType() && existing.getSecurity() == proposed.getSecurity()
-                && (existing.getDateTime().toLocalDate().equals(proposed.getDateTime().toLocalDate())
-                    || existing.getShares() == proposed.getShares()
+                && near(existing.getDateTime(), proposed.getDateTime())
+                && (existing.getShares() == proposed.getShares()
                     || existing.getAmount() == proposed.getAmount()
-                    || existing.getGrossValueAmount() == proposed.getGrossValueAmount()
-                    || (existing.getShares() > 0 && proposed.getShares() > 0
-                        && java.math.BigInteger.valueOf(existing.getGrossValueAmount()).multiply(java.math.BigInteger.valueOf(proposed.getShares()))
-                            .equals(java.math.BigInteger.valueOf(proposed.getGrossValueAmount()).multiply(java.math.BigInteger.valueOf(existing.getShares())))));
+                    || existing.getGrossValueAmount() == proposed.getGrossValueAmount());
     }
     private static boolean resembles(AccountTransaction existing, AccountTransaction proposed) {
-        if (existing.getType() != AccountTransaction.Type.DIVIDENDS || existing.getSecurity() != proposed.getSecurity()) return false;
-        boolean similarDistribution = existing.getShares() > 0 && proposed.getShares() > 0
-                && (existing.getShares() == proposed.getShares()
-                    || java.math.BigInteger.valueOf(existing.getGrossValue().getAmount()).multiply(java.math.BigInteger.valueOf(proposed.getShares()))
-                        .equals(java.math.BigInteger.valueOf(proposed.getGrossValue().getAmount()).multiply(java.math.BigInteger.valueOf(existing.getShares()))));
-        return similarDistribution || existing.getDateTime().toLocalDate().equals(proposed.getDateTime().toLocalDate())
-                || existing.getAmount() == proposed.getAmount() || existing.getGrossValue().getAmount() == proposed.getGrossValue().getAmount();
+        // Holdings and per-share payouts repeat every period; only a nearby equal payment is suspect.
+        return existing.getType() == AccountTransaction.Type.DIVIDENDS && existing.getSecurity() == proposed.getSecurity()
+                && near(existing.getDateTime(), proposed.getDateTime())
+                && (existing.getAmount() == proposed.getAmount() || existing.getGrossValue().getAmount() == proposed.getGrossValue().getAmount());
     }
     public record Decision(List<PdfTrades.Member> additions, String text, boolean uncertain, Update update) {
         public Decision { additions = List.copyOf(additions); }

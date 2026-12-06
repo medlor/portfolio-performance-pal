@@ -96,6 +96,12 @@ with tempfile.TemporaryDirectory(prefix='pp-pal-pdf-sale-') as tmp:
         '--securities-account','Synthetic Securities B','--cash-account','Synthetic Cash B','--apply','--desktop-closed','--allow-suspected-duplicates'],cwd=w,text=True,capture_output=True)
     expect(r,2,'negative holding'); assert (w/'portfolio.xml').read_bytes()==SOURCE
     print('PASS partial confirmation inserts only remaining sale, protected migration and account-isolated admission',flush=True)
+    w=fresh(base,'later-same-quantity')
+    expect(run(w,apply=True),0,'APPLIED PDF SALE')
+    # Selling the next equal part months later at another price is not a suspected duplicate.
+    r=run(w,'later-same-quantity'); expect(r,0,'PREVIEW PDF SALE'); assert 'SUSPECTED DUPLICATE' not in r.stdout, r.stdout
+    expect(run(w,'later-same-quantity',apply=True),0,'APPLIED PDF SALE'); oracle(w,'partial-then-later-same-quantity')
+    print('PASS a later sale of an equal quantity at another date and price is not a suspected duplicate',flush=True)
     w=fresh(base,'metadata-failure')
     (w/'.pp-pal-disposable-fixture').write_text('pp-pal-write-observer-v1\n')
     server=socket.socket(socket.AF_UNIX); server.bind(str(w/'observer.sock')); server.listen(1); server.settimeout(30)
