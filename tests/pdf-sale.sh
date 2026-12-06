@@ -74,12 +74,13 @@ with tempfile.TemporaryDirectory(prefix='pp-pal-pdf-sale-') as tmp:
     expect(run(w,'missing-fee',extra=('--fees','1')),0,'FEES EUR 1.00 (SUPPLEMENT)')
     expect(run(w,'missing-booked',extra=('--total','23.50')),2,'Portfolio Performance extraction failed')
     expect(run(w,extra=('--total','24')),2,'CLI conflicts')
-    expect(run(w,apply=True),2,'--allow-suspected-duplicates')
-    expect(run(w,apply=True,override=True),0,'APPLIED PDF SALE'); oracle(w,'partial')
+    # The earlier same-price purchase of this security is not a duplicate of a sale.
+    r=run(w); expect(r,0,'PREVIEW PDF SALE'); assert 'SUSPECTED DUPLICATE' not in r.stdout, r.stdout
+    expect(run(w,apply=True),0,'APPLIED PDF SALE'); oracle(w,'partial')
     saved=(w/'portfolio.xml').read_bytes(); (w/'portfolio.xml.pp-pal-imports.properties').unlink()
     expect(run(w),0,'SUSPECTED DUPLICATE'); expect(run(w,apply=True),2,'--allow-suspected-duplicates')
     assert (w/'portfolio.xml').read_bytes()==saved
-    print('PASS missing-only supplementation, authoritative credit and lost metadata uncertainty',flush=True)
+    print('PASS missing-only supplementation, authoritative credit, purchases never suspected as sale duplicates and lost metadata uncertainty',flush=True)
     w=fresh(base,'partial-confirmation')
     expect(run(w,apply=True,override=True),0,'APPLIED PDF SALE')
     expect(run(w,'two-sales',True,True),0,'APPLIED PDF SALE'); oracle(w,'two-sales')

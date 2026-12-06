@@ -72,7 +72,8 @@ public final class ImportBookkeeping {
                 && data.getProperty(key + "note", "Vorgangs-Nr.: " + reference).equals(Objects.toString(entry.getNote(), "")) && signature.equals(signature(entry));
     }
     private static boolean resembles(PortfolioTransaction existing, PortfolioTransaction proposed) {
-        return existing.getSecurity() == proposed.getSecurity()
+        // A purchase and a sale never duplicate each other, however similar their values.
+        return existing.getType() == proposed.getType() && existing.getSecurity() == proposed.getSecurity()
                 && (existing.getDateTime().toLocalDate().equals(proposed.getDateTime().toLocalDate())
                     || existing.getShares() == proposed.getShares()
                     || existing.getAmount() == proposed.getAmount()

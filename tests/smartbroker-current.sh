@@ -36,13 +36,9 @@ def success(name):
     if name in ('purchase', 'mixed'): assert '2025-03-01T09:30:00 (PDF date and time)' in preview.stdout, preview.stdout
     if name in ('sale', 'mixed'): assert '2025-03-02T09:30:01 (PDF date and time)' in preview.stdout, preview.stdout
     assert (w/'portfolio.xml').read_bytes() == SOURCE and not (w/'portfolio.xml.pp-pal-imports.properties').exists()
-    extra=()
-    if name == 'mixed':
-        assert 'SUSPECTED DUPLICATE' in preview.stdout, preview.stdout
-        expect(run(w, name, True, launcher), 2, '--allow-suspected-duplicates')
-        assert (w/'portfolio.xml').read_bytes() == SOURCE and not (w/'portfolio.xml.pp-pal-imports.properties').exists()
-        extra=('--allow-suspected-duplicates',)
-    expect(run(w, name, True, launcher, extra), 0, 'APPLIED PDF '); oracle(w, name)
+    # The mixed purchase and sale share a quantity; opposite trade types are never suspected duplicates.
+    assert 'SUSPECTED DUPLICATE' not in preview.stdout, preview.stdout
+    expect(run(w, name, True, launcher), 0, 'APPLIED PDF '); oracle(w, name)
     saved=(w/'portfolio.xml').read_bytes(); metadata=(w/'portfolio.xml.pp-pal-imports.properties').read_bytes()
     for extra in ((), ('--allow-suspected-duplicates',)):
         expect(run(w, name, True, launcher, extra), 0, 'SKIPPED PDF ')
