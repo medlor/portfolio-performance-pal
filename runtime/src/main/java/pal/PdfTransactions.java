@@ -58,13 +58,32 @@ final class PdfTransactions {
             String original = key.equals("isin") ? selected.getIsin() : selected.getWkn();
             if (original != null && identity.get(key) != null && !original.equalsIgnoreCase(identity.get(key))) throw conflict(index,key);
         }
-        if (!selected.getCurrencyCode().equals(tx.getSecurity().getCurrencyCode()))
-            throw PdfTrades.rejected(index,"Extracted security currency conflicts with existing definition");
+        String extractedCurrency = tx.getSecurity().getCurrencyCode();
+        boolean cashQuoted = !selected.getCurrencyCode().equals(extractedCurrency);
+        if (cashQuoted) {
+            // PP takes the security currency from the printed distribution or quote
+            // line. A security kept in the cash currency (e.g. bought on a German
+            // venue) needs no conversion: PP's booked cash-currency amounts stay
+            // authoritative and its foreign-currency view of them is dropped, as the
+            // desktop import does when it binds the existing security.
+            if (!selected.getCurrencyCode().equals(tx.getCurrencyCode()))
+                throw PdfTrades.rejected(index,"Extracted security currency " + extractedCurrency + " conflicts with existing definition "
+                        + selected.getCurrencyCode() + " and cash currency " + tx.getCurrencyCode());
+            if (command.flag("exchange-rate") || command.flag("forex-gross"))
+                throw PdfTrades.rejected(index,"Security " + selected.getName() + " is held in cash currency " + selected.getCurrencyCode()
+                        + "; --exchange-rate and --forex-gross do not apply");
+            var units = tx.getUnits().filter(u -> u.getType() != Transaction.Unit.Type.GROSS_VALUE)
+                    .map(u -> new Transaction.Unit(u.getType(),u.getAmount())).toList();
+            tx.clearUnits();
+            units.forEach(tx::addUnit);
+        }
         item.setSecurity(selected);
         item.setAccountPrimary(cash);
         item.setPortfolioPrimary(securities);
         boolean sale = entry != null && entry.getPortfolioTransaction().getType() == PortfolioTransaction.Type.SELL;
         var origins = new LinkedHashMap<String,String>();
+        if (cashQuoted) origins.put("security-currency","PDF prints " + extractedCurrency + "; portfolio holds " + selected.getName().strip()
+                + " in " + selected.getCurrencyCode() + ", booked " + tx.getCurrencyCode() + " amounts used without conversion");
         for (String key : List.of("quantity", "total", "date")) origins.put(key,"PDF");
         cost(tx, Transaction.Unit.Type.FEE, "fees", extractor.feesPresent(), command, origins, index);
         cost(tx, Transaction.Unit.Type.TAX, "taxes", extractor.taxesPresent(), command, origins, index);

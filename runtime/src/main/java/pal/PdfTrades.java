@@ -165,6 +165,8 @@ public final class PdfTrades {
             out.append("MEMBER ").append(member.index()).append(" | Baader Bank AG | ")
                     .append(member.origins().get("reference").equals("PDF") ? "Vorgangs-Nr.: " : "DOCUMENT ID: ")
                     .append(member.brokerReference()).append('\n');
+            if (member.origins().containsKey("security-currency"))
+                out.append("SECURITY CURRENCY ").append(member.origins().get("security-currency")).append('\n');
             for (String line : (member.trade() != null ? Purchase.preview(member.trade(),inputModel) : Dividend.preview(member.dividend(),inputModel)).split("\\n")) {
                 if (line.startsWith("DATE ")) {
                     String date = member.origins().getOrDefault("date","SUPPLEMENT");
