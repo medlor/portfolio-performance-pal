@@ -41,7 +41,7 @@ python3 - "$work/dev/runtime.json" <<'PY' || fail 'runtime.json labels'
 import json, sys
 data = json.load(open(sys.argv[1]))
 assert data['schema'] == 1 and data['identity'] == 'dev' and data['xmlModel'] == '70', data
-assert data['upstreamRevision'] == '789cbb149c2d891d9c353dbac467a15f91e5890b' and data['upstreamRelease'] == '0.90.0', data
+assert data['upstreamRevision'] == 'd4981d7ede7466f6bf6384e4b857e1a8e6f7025b' and data['upstreamRelease'] == '0.91.0', data
 assert data['jdk'] == 'Temurin-21.0.11+10' and data['platform'] == 'linux/amd64', data
 PY
 "$work/dev/jdk/bin/java" -version 2>&1 | grep -q 'Temurin-21.0.11+10' || fail 'runtime JDK is not Temurin 21.0.11+10'

@@ -2013,6 +2013,103 @@
       ],
       "validationElapsedSeconds": 3135,
       "validationNotes": "Upgrade from Portfolio Performance 0.89.0 to 0.90.0. XML model stays 70 (ClientFactory, Client and transaction model classes unchanged), so input/output models, the protected model69-to70 migration, features and layouts are carried over unchanged. Headless patch applied unchanged; wrapper Java compiled without adaptation. No Baader extractor change. Upstream changes reviewed: DetectDuplicatesAction now also flags a dividend whose share count is zero on either side, and an interest booking whose gross equals the other's net amount when only one carries taxes, as potential duplicates (only widens suspected-duplicate warnings for wrapper PDF imports; existing duplicate gates unchanged); Security.getLatestTwoSecurityPrices rewritten without copying history, Taxonomy.rename/getClassificationsByInvestmentVehicle added and Classification.copy keeps descriptions (not used by the wrapper). All 18 registered gates passed exactly once for each qualified candidate; baseline checks, local-upgrade activation and updater adversity checks passed. Only test adaptation: pinned upstream release literals in tests/build-runtime.sh and tests/updater.py follow the new pins. One earlier full run stopped on test-runner memory admission (host memory pressure) during its first fixture build; the unchanged rerun passed in 3135 seconds with PP_PAL_TEST_JOBS=4."
+    },
+    {
+      "upstreamRelease": "0.91.0",
+      "upstreamRevision": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "sourceArchiveSha256": "09d5a88719199c6750f8e7268890961c9dd807f46882cca359af4050ec159c03",
+      "dependencyReleaseArchiveSha256": "3b3d76b9f70c629bb4b7128a5bc55525478a4aad71bb786a8887552f03537be3",
+      "jdk": "Temurin 21.0.11+10-LTS",
+      "jdkArchiveSha256": "4b2220e232a97997b436ca6ab15cbf70171ecff52958a46159dfa5a8c44ca4de",
+      "platform": "linux/amd64",
+      "fixtureVersion": "v1",
+      "runtime": "native runtime directory built by tools/build-runtime (no Docker); development identity \"dev\" from branch upgrade/pp-0.91.0 (based on wrapper commit e457f8c)",
+      "validatedOn": "2026-12-08",
+      "validatedBy": "tests/all.sh",
+      "input": {
+        "representation": "XML-ID-references",
+        "modelVersion": 70,
+        "modelVersions": [
+          69,
+          70
+        ]
+      },
+      "output": {
+        "representation": "XML-ID-references",
+        "modelVersion": 70
+      },
+      "migrations": [
+        {
+          "inputModelVersion": 69,
+          "outputModelVersion": 70,
+          "representation": "XML-ID-references",
+          "semantics": "Optional client-filter weight; existing unweighted selections, financial records and unrelated persisted state unchanged",
+          "validatedBy": "tests/migrations.sh"
+        }
+      ],
+      "features": [
+        "holdings",
+        "history",
+        "configuration",
+        "monthly-launch-backups",
+        "exact-pre-upgrade-backups",
+        "released-pair-updates",
+        "same-currency-purchase-preview",
+        "baader-purchase-pdf-preview",
+        "atomic-same-currency-purchase-application",
+        "verified-financial-write-recovery",
+        "successful-write-backup-retention",
+        "explicit-purchase-security-creation",
+        "same-currency-sale-preview",
+        "atomic-same-currency-sale-application",
+        "complete-sale-quantity-history-validation",
+        "same-currency-dividend-preview",
+        "atomic-same-currency-dividend-application",
+        "explicit-manual-foreign-currency-transactions",
+        "transaction-only-model69-to70-migration",
+        "atomic-baader-purchase-pdf-application",
+        "duplicate-safe-import-bookkeeping-recovery",
+        "baader-sale-pdf-preview",
+        "atomic-baader-sale-pdf-application",
+        "same-timestamp-pdf-purchase-sale-admission",
+        "baader-dividend-pdf-preview",
+        "atomic-baader-dividend-pdf-application",
+        "mixed-purchase-dividend-pdf-admission",
+        "pp-authoritative-pdf-extraction",
+        "pp-import-actions",
+        "pp-holdings-and-dividend-relevance",
+        "baader-foreign-currency-pdf-import",
+        "single-statement-missing-fx-supplement",
+        "atomic-mixed-purchase-sale-dividend-fx-pdf",
+        "verified-current-smartbroker-layouts",
+        "native-rootless-runtime",
+        "unsupported-upstream-agent-upgrade-prompt",
+        "agent-local-upgrade-activation"
+      ],
+      "layouts": [
+        "Baader synthetic domestic purchase/sale/dividend PDF/text v1 only",
+        "baader-german-eur-purchase-flat-v1",
+        "baader-german-eur-purchase-page1-of1-v1",
+        "baader-german-eur-sale-flat-v1",
+        "baader-german-eur-sale-page1-of1-v1",
+        "baader-german-eur-purchase-sale-page1-of1-v1",
+        "baader-german-eur-dividend-page1-of1-v1",
+        "baader-german-eur-purchase-dividend-page1-of1-v1",
+        "baader-pp-authoritative-complete-page-sequences-v1",
+        "baader-synthetic-eur-usd-purchase-dividend-v1",
+        "baader-synthetic-eur-usd-purchase-sale-dividend-v1",
+        "baader-synthetic-mixed-fx-page-sequences-v1",
+        "baader-smartbroker-current-eur-purchase-execution-table-v1",
+        "baader-smartbroker-current-eur-sale-tax-continuation-v1",
+        "baader-smartbroker-current-chf-dividend-tax-continuation-v1",
+        "baader-smartbroker-current-mixed-eur-chf-complete-page-sequences-v1"
+      ],
+      "validationCommands": [
+        "tools/build-runtime --output ~/.local/state/pp-pal/upgrades/0.91.0/runtime/dev",
+        "PP_PAL_TEST_JOBS=4 bash tests/all.sh ~/.local/state/pp-pal/upgrades/0.91.0/runtime/dev"
+      ],
+      "validationElapsedSeconds": 1357,
+      "validationNotes": "Upgrade from Portfolio Performance 0.90.0 to 0.91.0. XML model stays 70 (Client.CURRENT_VERSION unchanged; ClientFactory, Client and transaction model classes unchanged), so input/output models, the protected model69-to70 migration, features and layouts are carried over unchanged. Headless patch applied unchanged; wrapper Java compiled without adaptation. Upstream changes reviewed: BaaderBankPDFExtractor accepts a 'Total Valuta' amount line, notes NEUKUNDENBONUS, marks a zero-value purchase as a failure (unsupported) instead of importing it, and scopes the noTax/noFinanzkommission flags to the transaction instead of the document type (no qualified fixture contains these lines; all Baader gates unchanged and passing); Account, Portfolio and Security constructors now set updatedAt to the creation instant, and ProtobufWriter/ProtobufUtil refuse newer binary versions and treat an empty updatedAt as unset (wrapper writes XML only; security-creation gate passes unchanged); ExtractorUtils adds a French d-MMM-yyyy date format; IRR/performance snapshot changes treat account transfers as internal and cap valuation at today (not used by wrapper financial writes). All 18 registered gates passed exactly once for each qualified candidate; baseline checks, local-upgrade activation and updater adversity checks passed (SUITE PASS elapsed=1357s, PP_PAL_TEST_JOBS=4). Only test adaptation: pinned upstream release literals in tests/build-runtime.sh and tests/updater.py follow the new pins."
     }
   ]
 }

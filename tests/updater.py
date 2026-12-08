@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix='pp-pal-updater-') as temporary, server(
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
-def released_snapshot(work, api, tag='0.90.0', mutate=None):
+def released_snapshot(work, api, tag='0.91.0', mutate=None):
     package = work / ('released-' + tag)
     existing = package.exists()
     if not existing: package.mkdir()
@@ -189,22 +189,22 @@ def public_archive(name, url, digest, previous):
     return data
 
 def upstream_release(api):
-    revision = '789cbb149c2d891d9c353dbac467a15f91e5890b'
+    revision = 'd4981d7ede7466f6bf6384e4b857e1a8e6f7025b'
     repo = '/repos/portfolio-performance/portfolio'
-    asset = 'PortfolioPerformance-0.90.0-linux.gtk.x86_64.tar.gz'
-    source = public_archive('source-789cbb14.tar.gz', 'https://api.github.com/repos/portfolio-performance/portfolio/tarball/' + revision, 'e6d3a0d83837301b926d1af52b78d820fa374382ddff65c6f12671c6828f1bdd', '/tmp/pp-source.tar.gz')
-    dependency = public_archive(asset, 'https://github.com/portfolio-performance/portfolio/releases/download/0.90.0/' + asset, '129e22a16124e25c1f92318692ec8cbc9d310d00f59327378801ccb018baf6da', '/tmp/pp-0.90.0.tar.gz')
-    check(sha(source) == 'e6d3a0d83837301b926d1af52b78d820fa374382ddff65c6f12671c6828f1bdd', 'Official upstream source cache digest differs')
-    check(sha(dependency) == '129e22a16124e25c1f92318692ec8cbc9d310d00f59327378801ccb018baf6da', 'Official upstream dependency cache digest differs')
+    asset = 'PortfolioPerformance-0.91.0-linux.gtk.x86_64.tar.gz'
+    source = public_archive('source-d4981d7e.tar.gz', 'https://api.github.com/repos/portfolio-performance/portfolio/tarball/' + revision, '09d5a88719199c6750f8e7268890961c9dd807f46882cca359af4050ec159c03', '/tmp/pp-source.tar.gz')
+    dependency = public_archive(asset, 'https://github.com/portfolio-performance/portfolio/releases/download/0.91.0/' + asset, '3b3d76b9f70c629bb4b7128a5bc55525478a4aad71bb786a8887552f03537be3', '/tmp/pp-0.91.0.tar.gz')
+    check(sha(source) == '09d5a88719199c6750f8e7268890961c9dd807f46882cca359af4050ec159c03', 'Official upstream source cache digest differs')
+    check(sha(dependency) == '3b3d76b9f70c629bb4b7128a5bc55525478a4aad71bb786a8887552f03537be3', 'Official upstream dependency cache digest differs')
     base = f'http://127.0.0.1:{api.server_port}'
     # Like the real release, other platform assets precede the Linux one.
-    other = 'PortfolioPerformance-0.90.0-aarch64.dmg'
-    api.routes[repo + '/releases/latest'] = {'tag_name': '0.90.0', 'draft': False, 'prerelease': False,
+    other = 'PortfolioPerformance-0.91.0-aarch64.dmg'
+    api.routes[repo + '/releases/latest'] = {'tag_name': '0.91.0', 'draft': False, 'prerelease': False,
         'assets': [{'name': other, 'digest': 'sha256:' + sha(b'other'), 'browser_download_url': base + '/assets/' + other},
                    {'name': asset, 'digest': 'sha256:' + sha(dependency), 'browser_download_url': base + '/assets/' + asset}]}
     # Like the real upstream release: an annotated tag object resolving to the commit.
     tag_object = '3c4a47c2404a1ab7a252af08bdf799223d1c96c9'
-    api.routes[repo + '/git/ref/tags/0.90.0'] = {'object': {'type': 'tag', 'sha': tag_object}}
+    api.routes[repo + '/git/ref/tags/0.91.0'] = {'object': {'type': 'tag', 'sha': tag_object}}
     api.routes[repo + '/git/tags/' + tag_object] = {'object': {'type': 'commit', 'sha': revision}}
     api.routes[repo + '/tarball/' + revision] = source
     api.routes['/assets/' + asset] = dependency
@@ -212,7 +212,7 @@ def upstream_release(api):
 def relabel_upstream(api, tag):
     """Publish the pinned upstream source/assets under a new stable tag the wrapper does not support."""
     repo = '/repos/portfolio-performance/portfolio'
-    revision = '789cbb149c2d891d9c353dbac467a15f91e5890b'
+    revision = 'd4981d7ede7466f6bf6384e4b857e1a8e6f7025b'
     latest = api.routes[repo + '/releases/latest']
     data = api.routes['/assets/' + next(a['name'] for a in latest['assets'] if a['name'].endswith('-linux.gtk.x86_64.tar.gz'))]
     asset = 'PortfolioPerformance-' + tag + '-linux.gtk.x86_64.tar.gz'
@@ -267,7 +267,7 @@ def local_upgrade():
         selected = work / 'owner portfolio.xml'
         shutil.copyfile(ROOT / 'fixtures/v1/portfolio.xml', selected)
         original = selected.read_bytes()
-        released = work / 'released-0.90.0'
+        released = work / 'released-0.91.0'
         released_snapshot(work, api)
         upstream_release(api)
         revision = relabel_upstream(api, '0.88.1-fixture')
@@ -367,7 +367,7 @@ def mismatched_wrapper_tag():
         released_snapshot(work, api, tag='v0.1.0')
         upstream_release(api)
         result = run(work, api, '--update', '--file', str(selected))
-        check(result.returncode == 3 and 'Wrapper release tag v0.1.0 does not match its supported Portfolio Performance release 0.90.0' in result.stderr,
+        check(result.returncode == 3 and 'Wrapper release tag v0.1.0 does not match its supported Portfolio Performance release 0.91.0' in result.stderr,
               result.stderr)
         check(selected.read_bytes() == original and not list(work.glob('portfolio.xml.pp-pal.update.*.bak')), 'Tag refusal changed or backed up the portfolio')
         check(not (work / 'state/builds').exists() or not list((work / 'state/builds').iterdir()), 'Tag refusal started a build')
@@ -438,11 +438,11 @@ with released_work() as temporary, server() as api:
     check(api.requests.count('/repos/medlor/portfolio-performance-pal/releases/latest') == 1, api.requests)
     active = json.loads((work / 'state/active.json').read_text())
     check(active['wrapper']['revision'] == revision, active)
-    check(active['upstream']['revision'] == '789cbb149c2d891d9c353dbac467a15f91e5890b', active)
+    check(active['upstream']['revision'] == 'd4981d7ede7466f6bf6384e4b857e1a8e6f7025b', active)
     runtime = pathlib.Path(active['runtime'])
     check(runtime.parent == work / 'state/runtimes' and runtime.name == active['identity']
           and runtime_dir.read_runtime(runtime)['identity'] == active['identity'], active)
-    check(active['identity'] == '0.90.0-' + revision[:12], active)
+    check(active['identity'] == '0.91.0-' + revision[:12], active)
     check(selected.read_bytes() == original, 'Successful update replaced original')
     check(len(list(work.glob('selected portfolio.xml.pp-pal.update.*.bak'))) == prior_attempts + (0 if was_active else 1), 'Actual update attempt lacks exact snapshot')
     for context in (work / 'state/builds').iterdir():
@@ -903,7 +903,7 @@ with released_work() as temporary, server() as api:
                     save(client, Path.of(args[2]));'''
         check(needle in text, 'Synthetic candidate transformation no longer matches reviewed fixture source')
         source.write_text(text.replace(needle, replacement))
-    attack_revision = released_snapshot(work, api, tag='0.90.0-2', mutate=tamper_selected_only)
+    attack_revision = released_snapshot(work, api, tag='0.91.0-2', mutate=tamper_selected_only)
     result = run(work, api, '--update', '--file', str(selected))
     check(result.returncode == 3, 'Candidate overwrote independent selected-copy oracle and activated: ' + result.stdout)
     check('CHECK START ' not in result.stdout, 'Selected-copy refusal ran expensive fixture qualification')
@@ -914,7 +914,7 @@ with released_work() as temporary, server() as api:
     def changed_bootstrap(package):
         target = package / 'tools/update.py'
         target.write_text(target.read_text() + '\n# changed released host orchestration\n')
-    released_snapshot(work, api, tag='0.90.0-3', mutate=changed_bootstrap)
+    released_snapshot(work, api, tag='0.91.0-3', mutate=changed_bootstrap)
     result = run(work, api, '--update', '--file', str(selected))
     check(result.returncode == 3 and 'trusted-bootstrap maintenance' in result.stderr, result.stderr)
     check((work / 'state/active.json').read_bytes() == before, 'Unsupported host bootstrap change activated')
@@ -924,7 +924,7 @@ with released_work() as temporary, server() as api:
     def changed_scheduler(package):
         target = package / 'tools/test_jobs.py'
         target.write_text(target.read_text() + '\n# changed released scheduling helper\n')
-    released_snapshot(work, api, tag='0.90.0-4', mutate=changed_scheduler)
+    released_snapshot(work, api, tag='0.91.0-4', mutate=changed_scheduler)
     result = run(work, api, '--update', '--file', str(selected))
     check(result.returncode == 3 and 'trusted-bootstrap maintenance' in result.stderr, result.stderr)
     check((work / 'state/active.json').read_bytes() == before, 'Unsupported scheduling helper activated')
@@ -964,7 +964,7 @@ with released_work() as temporary, server() as api:
         target.write_text(text)
         (package / 'tests/all.sh').write_text('#!/usr/bin/env bash\nexit 0\n')
         (package / 'fixtures/v1/baader-buy.expected').write_text('candidate-controlled expectation\n')
-    bad_revision = released_snapshot(work, api, tag='0.90.0-5', mutate=wrong_query_and_own_tests)
+    bad_revision = released_snapshot(work, api, tag='0.91.0-5', mutate=wrong_query_and_own_tests)
     attempts = len(list(work.glob('selected portfolio.xml.pp-pal.update.*.bak')))
     for retry in range(2):
         result = run(work, api, '--update', '--qualify', '--file', str(selected))

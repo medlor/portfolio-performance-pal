@@ -5,8 +5,8 @@
 > runtime is described in this introduction and in [ADR 0005](adr/0005-native-runtime.md).
 
 The initial Java boundary compiles Portfolio Performance core directly from
-[revision 789cbb149c2d891d9c353dbac467a15f91e5890b](https://github.com/portfolio-performance/portfolio/tree/789cbb149c2d891d9c353dbac467a15f91e5890b),
-release **0.90.0**, with `javac --release 21`. Maven, Tycho, an Eclipse application,
+[revision d4981d7ede7466f6bf6384e4b857e1a8e6f7025b](https://github.com/portfolio-performance/portfolio/tree/d4981d7ede7466f6bf6384e4b857e1a8e6f7025b),
+release **0.91.0**, with `javac --release 21`. Maven, Tycho, an Eclipse application,
 and a display server are unnecessary for the exercised paths. Financial models,
 cross entries, XML persistence, PDF-to-text conversion and Baader extraction are
 upstream Java code. No financial model or serializer is recreated in Python.
@@ -237,3 +237,21 @@ was added.
 `PP_PAL_TEST_JOBS=4 bash tests/all.sh ~/.local/state/pp-pal/upgrades/0.90.0/runtime/dev`
 passed in **3135 seconds (52 minutes 15 seconds)**, with all 18 registered gates once per
 qualified candidate. See the 0.90.0 entry in the [support matrix](../runtime/support-matrix.json).
+
+## Portfolio Performance 0.91.0
+
+On 2026-12-08 the runtime moved from 0.90.0 to
+[0.91.0, revision d4981d7ede7466f6bf6384e4b857e1a8e6f7025b](https://github.com/portfolio-performance/portfolio/tree/d4981d7ede7466f6bf6384e4b857e1a8e6f7025b).
+The XML model stays 70 and `ClientFactory`, `Client` and the transaction classes are
+unchanged, so the supported input/output models and the protected model69-to-70
+migration carry over. The headless patch applied unchanged and the wrapper compiled
+without adaptation. The Baader extractor now also reads a `Total Valuta` amount line,
+records `NEUKUNDENBONUS` in the note, refuses a purchase without a value (bonus shares)
+instead of importing it, and keeps its no-tax/no-commission flags per transaction rather
+than per document type. None of the qualified fixtures contains these lines. New
+`Account`, `Portfolio` and `Security` objects now carry an `updatedAt` creation instant;
+the security-creation gate passes unchanged. No layout, migration or feature was added.
+
+`PP_PAL_TEST_JOBS=4 bash tests/all.sh ~/.local/state/pp-pal/upgrades/0.91.0/runtime/dev`
+passed in **1357 seconds (22 minutes 37 seconds)**, with all 18 registered gates once per
+qualified candidate. See the 0.91.0 entry in the [support matrix](../runtime/support-matrix.json).
