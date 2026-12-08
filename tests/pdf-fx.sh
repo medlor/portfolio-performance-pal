@@ -55,6 +55,20 @@ expect(run(w,'missing-rate',True,True,('--exchange-rate','0.8')),0,'APPLIED');or
 w=fresh('matching-rate');expect(run(w,'purchase',extra=('--exchange-rate','0.8','--forex-gross','10')),0,'Portfolio Performance conversion')
 parallel_cases(success,('purchase','sale','dividend','mixed','missing-rate'))
 print('PASS actual FX PDF conversion, three transaction types, USD costs, authoritative booked amounts, supplied missing conversion, mixed timestamp ties and immutable repeats',flush=True)
+# A USD-printed distribution on a security the portfolio holds in EUR (bought on a
+# German venue) books PP's EUR amounts without any foreign-currency view.
+s=SOURCE.decode();i=s.index('<name>Synthetic Dollar Instrument</name>');j=s.index('<currencyCode>USD</currencyCode>',i)
+w=fresh('cash-quoted',(s[:j]+'<currencyCode>EUR</currencyCode>'+s[j+32:]).encode())
+r=run(w,'dividend');expect(r,0,'SECURITY CURRENCY PDF prints USD; portfolio holds Synthetic Dollar Instrument in EUR')
+for line in ('GROSS EUR 20.00','FEES EUR 0.80 (PDF)','TAXES EUR 0.40 (PDF)','BOOKED CREDIT EUR 18.80 (PDF)'):expect(r,0,line)
+assert (w/'portfolio.xml').read_bytes()==(w/'before.xml').read_bytes()
+for extra in (('--exchange-rate','0.8'),('--forex-gross','25')):
+    expect(run(w,'dividend',True,True,extra),2,'do not apply');assert (w/'portfolio.xml').read_bytes()==(w/'before.xml').read_bytes()
+expect(run(w,'dividend',True,True),0,'APPLIED PDF DIVIDEND')
+saved=(w/'portfolio.xml').read_text();k=saved.index('SYNTHETIC-FX-DIVIDEND');tx=saved[saved.rindex('<account-transaction',0,k):saved.index('</account-transaction>',k)]
+assert '<amount>1880</amount>' in tx and 'forex' not in tx and 'GROSS_VALUE' not in tx and 'currency="USD"' not in tx, tx
+expect(run(w,'dividend',True),0,'SKIPPED PDF ')
+print('PASS foreign-printed dividend on a cash-currency security books PP EUR amounts without conversion and refuses conversion supplements',flush=True)
 w=fresh('refusals')
 for name,extra in [('missing-rate',()),('missing-rate',('--exchange-rate','0')),('missing-rate',('--exchange-rate','0.8','--forex-gross','11')),('purchase',('--exchange-rate','0.9')),('purchase',('--forex-gross','11')),('purchase',('--total','10')),('mixed',('--exchange-rate','0.8')),('later-negative',()),('later-contradictory',()),('later-missing-rate',()),('repeated-reference',()),('later-invalid',()),('later-unsupported',())]:
     for apply in (False,True):
